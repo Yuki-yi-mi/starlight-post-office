@@ -254,16 +254,25 @@
     return { kind: "none", value: "" };
   }
 
+  var REMOTE_SHORT_API_ORIGIN = "https://starlight-post-office.netlify.app";
+  var REMOTE_SHORT_API_HOSTS = {
+    "yuki-yi-mi.github.io": true
+  };
+
+  function getBasePageUrl(source) {
+    if (source && source.origin && source.origin !== "null") {
+      var path = (source.pathname || "/").replace(/\/index\.html$/i, "/");
+      return source.origin + path;
+    }
+    if (source && source.href) {
+      return source.href.split(/[?#]/)[0].replace(/\/index\.html$/i, "/");
+    }
+    return "./";
+  }
+
   function formatShareUrlFromToken(token, loc) {
     var source = loc || global.location;
-    var base;
-    if (source && source.origin && source.origin !== "null") {
-      base = source.origin + (source.pathname || "/");
-    } else if (source && source.href) {
-      base = source.href.split(/[?#]/)[0];
-    } else {
-      base = "./";
-    }
+    var base = getBasePageUrl(source);
     var separator = token.length > QUERY_TOKEN_THRESHOLD ? "#d=" : "?d=";
     return base + separator + token;
   }
@@ -278,31 +287,44 @@
     });
   }
 
-  function supportsShortLinkApi(loc) {
+  function getShortLinkApiConfig(loc) {
     var source = loc || global.location;
-    if (!source || typeof global.fetch !== "function") return false;
-    if (source.protocol !== "http:" && source.protocol !== "https:") return false;
+    if (!source || typeof global.fetch !== "function") return null;
+    if (source.protocol !== "http:" && source.protocol !== "https:") return null;
     var host = String(source.hostname || "").toLowerCase();
-    // Skip serverless POST on pure-static GitHub Pages to avoid noisy 405 logs
-    if (host.slice(-10) === ".github.io") return false;
-    return true;
+    if (REMOTE_SHORT_API_HOSTS[host]) {
+      return {
+        apiBase: REMOTE_SHORT_API_ORIGIN + "/api/letters",
+        useQueryParam: true,
+        crossOrigin: true
+      };
+    }
+    // Skip serverless POST on third-party static GitHub Pages forks to avoid noisy 405 logs
+    if (host.slice(-10) === ".github.io") return null;
+    return {
+      apiBase: "/api/letters",
+      useQueryParam: false,
+      crossOrigin: false
+    };
   }
 
   function createShortShareUrlAsync(letter, loc) {
     var source = loc || global.location;
     var fallbackPromise = buildShareUrlAsync(letter, source);
+    var apiConfig = getShortLinkApiConfig(source);
 
-    if (!supportsShortLinkApi(source)) {
+    if (!apiConfig) {
       return fallbackPromise.then(function (url) {
         return { url: url, isShort: false };
       });
     }
 
     var controller = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    var timeoutMs = apiConfig.crossOrigin ? 4200 : 2600;
     var timer = controller
       ? setTimeout(function () {
           controller.abort();
-        }, 2600)
+        }, timeoutMs)
       : null;
 
     var payload = {
@@ -314,13 +336,15 @@
       font: sanitizeFont(letter && letter.font)
     };
 
+    // Use CORS-safelisted text/plain when posting cross-origin to avoid an extra OPTIONS preflight hop
+    var postHeaders = apiConfig.crossOrigin
+      ? { "Content-Type": "text/plain;charset=UTF-8", Accept: "application/json" }
+      : { "Content-Type": "application/json", Accept: "application/json" };
+
     return global
-      .fetch("/api/letters", {
+      .fetch(apiConfig.apiBase, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json"
-        },
+        headers: postHeaders,
         body: JSON.stringify(payload),
         signal: controller ? controller.signal : undefined
       })
@@ -331,8 +355,13 @@
       })
       .then(function (data) {
         if (data && typeof data.id === "string" && /^[a-z0-9]{6,16}$/.test(data.id)) {
-          var origin = source && source.origin && source.origin !== "null" ? source.origin : "";
-          var shortUrl = origin ? origin + "/m/" + data.id : "/m/" + data.id;
+          var shortUrl;
+          if (apiConfig.useQueryParam) {
+            shortUrl = getBasePageUrl(source) + "?m=" + data.id;
+          } else {
+            var origin = source && source.origin && source.origin !== "null" ? source.origin : "";
+            shortUrl = origin ? origin + "/m/" + data.id : "/m/" + data.id;
+          }
           return { url: shortUrl, id: data.id, isShort: true };
         }
         throw new Error("invalid_short_response");
@@ -436,8 +465,10 @@
           needsAsync: false
         });
       }
+      var readApiConfig = getShortLinkApiConfig(loc || global.location);
+      var readApiBase = readApiConfig ? readApiConfig.apiBase : "/api/letters";
       return global
-        .fetch("/api/letters/" + encodeURIComponent(syncResult.shortId), {
+        .fetch(readApiBase + "/" + encodeURIComponent(syncResult.shortId), {
           headers: { Accept: "application/json" }
         })
         .then(function (res) {

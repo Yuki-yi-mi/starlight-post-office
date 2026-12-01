@@ -3,8 +3,8 @@
 > 收集五颗坠落的星光，拆开一封跨越夜空的祝福来信。  
 > 一个纯前端、零构建、零后端的吉卜力绘本风互动祝福网页应用。
 
-🔗 **在线体验（Netlify 全球 CDN · 支持 1 行极短分享链接）**：[https://starlight-post-office.netlify.app](https://starlight-post-office.netlify.app)  
-🔗 **备用静态站点（GitHub Pages）**：[https://yuki-yi-mi.github.io/starlight-post-office/](https://yuki-yi-mi.github.io/starlight-post-office/)
+🔗 **在线体验（GitHub Pages 无水印版 · 支持 1 行极短分享链接）**：[https://yuki-yi-mi.github.io/starlight-post-office/](https://yuki-yi-mi.github.io/starlight-post-office/)  
+🔗 **备用入口（Netlify 全球 CDN · `/m/xxxxxxxx`）**：[https://starlight-post-office.netlify.app](https://starlight-post-office.netlify.app)
 
 ---
 
@@ -41,8 +41,8 @@
 - **0 外部音频文件的 Web Audio 引擎**：内置立体声厅堂混响、三主题动态海岸微风与八音盒/竖琴/水晶风铃旋律（写信时微风柔和退至窗外 22% 衬托羽毛笔沙沙声），右上角单一静音键可随时切换。
 
 ### 4. 双模式长信分享链接（1 行极短链接 + 纯前端永久回退）
-- **Netlify 极短链接**：部署在 Netlify 时自动通过 Netlify Functions + Netlify Blobs 生成 1 行优雅短链接（`https://starlight-post-office.netlify.app/m/xxxxxxxx`），哪怕写上千字长信也依然简洁好看；
-- **纯前端零服务器回退**：在 GitHub Pages 或本地静态预览时自动回退为浏览器原生 `CompressionStream('deflate-raw')` 无损压缩 URL（`?d=z...` / `#d=z...`），无需登录或外部数据库，所有已发出的历史长链接同样永久有效。
+- **1 行极短链接（无水印 GitHub Pages & Netlify 双端互通）**：通过 Netlify Functions + Netlify Blobs 云端存取，在无悬浮水印的 GitHub Pages（`?m=xxxxxxxx`）和 Netlify（`/m/xxxxxxxx`）上均可生成 1 行优雅短链接，千字长信也简洁清爽；
+- **纯前端零服务器回退**：若离线或云端接口不可达，自动平滑回退为浏览器原生 `CompressionStream('deflate-raw')` 无损压缩 URL（`?d=z...` / `#d=z...`），所有历史长短链接永久有效。
 
 ---
 

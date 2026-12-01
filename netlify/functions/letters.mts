@@ -10,6 +10,10 @@ const ID_LENGTH = 8;
 const MAX_NAME_LEN = 40;
 const MAX_MSG_LEN = 12000;
 const MAX_BODY_BYTES = 64 * 1024;
+const ALLOWED_ORIGINS = new Set([
+  "https://yuki-yi-mi.github.io",
+  "https://starlight-post-office.netlify.app",
+]);
 
 interface StoredLetter {
   to: string;
@@ -54,24 +58,50 @@ function openLettersStore(context: Context) {
   return getStore({ name: storeName, consistency: "strong" });
 }
 
-function jsonResponse(data: unknown, status: number, cacheControl: string) {
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const origin = (req.headers.get("origin") || "").trim();
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) {
+    return {};
+  }
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Content-Type, Accept",
+    "access-control-max-age": "86400",
+  };
+}
+
+function jsonResponse(req: Request, data: unknown, status: number, cacheControl: string) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": cacheControl,
       "x-content-type-options": "nosniff",
+      vary: "Origin",
+      ...buildCorsHeaders(req),
     },
   });
 }
 
 export default async (req: Request, context: Context) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        vary: "Origin",
+        "cache-control": "public, max-age=86400",
+        ...buildCorsHeaders(req),
+      },
+    });
+  }
+
   const store = openLettersStore(context);
 
   if (req.method === "GET") {
     const rawId = (context.params?.id || "").trim().toLowerCase();
     if (!/^[a-z0-9]{6,16}$/.test(rawId)) {
-      return jsonResponse({ error: "invalid_id" }, 400, "no-store");
+      return jsonResponse(req, { error: "invalid_id" }, 400, "no-store");
     }
 
     try {
@@ -81,10 +111,11 @@ export default async (req: Request, context: Context) => {
       })) as StoredLetter | null;
 
       if (!stored || typeof stored !== "object") {
-        return jsonResponse({ error: "not_found" }, 404, "no-store");
+        return jsonResponse(req, { error: "not_found" }, 404, "no-store");
       }
 
       return jsonResponse(
+        req,
         {
           letter: {
             to: sanitizeLine(stored.to, MAX_NAME_LEN) || "亲爱的你",
@@ -100,36 +131,36 @@ export default async (req: Request, context: Context) => {
       );
     } catch (err) {
       console.error("Failed reading Starlight letter blob:", err);
-      return jsonResponse({ error: "storage_error" }, 500, "no-store");
+      return jsonResponse(req, { error: "storage_error" }, 500, "no-store");
     }
   }
 
   if (req.method === "POST") {
     const contentLength = Number(req.headers.get("content-length") || "0");
     if (contentLength > MAX_BODY_BYTES) {
-      return jsonResponse({ error: "payload_too_large" }, 413, "no-store");
+      return jsonResponse(req, { error: "payload_too_large" }, 413, "no-store");
     }
 
     let rawText = "";
     try {
       rawText = await req.text();
     } catch {
-      return jsonResponse({ error: "invalid_body" }, 400, "no-store");
+      return jsonResponse(req, { error: "invalid_body" }, 400, "no-store");
     }
 
     if (!rawText || new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
-      return jsonResponse({ error: "payload_too_large" }, 413, "no-store");
+      return jsonResponse(req, { error: "payload_too_large" }, 413, "no-store");
     }
 
     let body: Record<string, unknown>;
     try {
       const parsed = JSON.parse(rawText);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        return jsonResponse({ error: "invalid_json" }, 400, "no-store");
+        return jsonResponse(req, { error: "invalid_json" }, 400, "no-store");
       }
       body = parsed as Record<string, unknown>;
     } catch {
-      return jsonResponse({ error: "invalid_json" }, 400, "no-store");
+      return jsonResponse(req, { error: "invalid_json" }, 400, "no-store");
     }
 
     const to = sanitizeLine(body.to, MAX_NAME_LEN);
@@ -137,7 +168,7 @@ export default async (req: Request, context: Context) => {
     const msg = sanitizeMessage(body.msg, MAX_MSG_LEN);
 
     if (!to || !from || !msg) {
-      return jsonResponse({ error: "missing_fields" }, 400, "no-store");
+      return jsonResponse(req, { error: "missing_fields" }, 400, "no-store");
     }
 
     const theme = typeof body.theme === "string" && VALID_THEMES.has(body.theme) ? body.theme : "midnight";
@@ -161,6 +192,7 @@ export default async (req: Request, context: Context) => {
         if (modified) {
           const origin = new URL(req.url).origin;
           return jsonResponse(
+            req,
             {
               id,
               shortUrl: `${origin}/m/${id}`,
@@ -170,17 +202,17 @@ export default async (req: Request, context: Context) => {
           );
         }
       }
-      return jsonResponse({ error: "id_generation_failed" }, 500, "no-store");
+      return jsonResponse(req, { error: "id_generation_failed" }, 500, "no-store");
     } catch (err) {
       console.error("Failed storing Starlight letter blob:", err);
-      return jsonResponse({ error: "storage_error" }, 500, "no-store");
+      return jsonResponse(req, { error: "storage_error" }, 500, "no-store");
     }
   }
 
-  return jsonResponse({ error: "method_not_allowed" }, 405, "no-store");
+  return jsonResponse(req, { error: "method_not_allowed" }, 405, "no-store");
 };
 
 export const config: Config = {
   path: ["/api/letters", "/api/letters/:id"],
-  method: ["GET", "POST"],
+  method: ["GET", "POST", "OPTIONS"],
 };
