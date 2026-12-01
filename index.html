@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="星光邮局：收集五颗微光，拆开一封跨越夜空的祝福来信。">
+  <meta name="theme-color" content="#09183b">
+  <title>星光邮局</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&family=Long+Cang&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/tokens.css?v=19">
+  <link rel="stylesheet" href="css/style.css?v=36">
+</head>
+<body>
+  <div class="stage is-intro-playing" id="app-stage">
+    <!-- Hidden SVG paper-capillary filter for organic wet-ink bloom on cotton stationery -->
+    <svg class="svg-filters" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="ink-bleed-filter" x="-28%" y="-50%" width="156%" height="200%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.068 0.115" numOctaves="3" seed="7" result="paperNoise"/>
+          <feDisplacementMap in="SourceGraphic" in2="paperNoise" scale="8" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </defs>
+    </svg>
+
+    <!-- Layer 0: Hand-painted 4K Ghibli storybook night sky (witch & cat ear/blink separated onto live layers) -->
+    <div class="backdrop-layer" aria-hidden="true">
+      <picture class="backdrop-picture">
+        <source id="backdrop-source-webp" srcset="assets/images/bg-midnight-4k.webp?v=4k5" type="image/webp">
+        <img
+          class="backdrop-image"
+          id="backdrop-image"
+          src="assets/images/bg-midnight.jpg?v=4k5"
+          alt=""
+          width="3840"
+          height="2160"
+          decoding="sync"
+          fetchpriority="high"
+        >
+      </picture>
+      <div class="backdrop-vignette"></div>
+    </div>
+
+    <!-- Layer 1: Background twinkling starfield, shooting stars & distant coastal fireworks -->
+    <canvas id="sky-canvas" aria-hidden="true"></canvas>
+
+    <!-- Layer 2: Living black cat subtle animation overlays (sub-pixel locked onto cottage ledge cat) -->
+    <div class="cat-ear-actor" id="cat-ear-actor" aria-hidden="true">
+      <picture class="cat-layer-picture">
+        <source id="cat-ear-webp" srcset="assets/images/cat-ear.webp?v=4k5" type="image/webp">
+        <img class="cat-layer-img" id="cat-ear-img" src="assets/images/cat-ear.png?v=4k5" alt="" width="61" height="109" decoding="sync">
+      </picture>
+    </div>
+    <div class="cat-eye-actor" id="cat-eye-actor" aria-hidden="true">
+      <picture class="cat-layer-picture">
+        <source srcset="assets/images/cat-eye-closed.webp?v=4k5" type="image/webp">
+        <img class="cat-layer-img" src="assets/images/cat-eye-closed.png?v=4k5" alt="" width="43" height="39" decoding="sync">
+      </picture>
+    </div>
+    <span class="cat-meow-bubble" id="cat-meow-bubble" aria-hidden="true" hidden>喵~</span>
+    <button
+      type="button"
+      class="cat-pet-trigger"
+      id="cat-pet-trigger"
+      aria-label="轻抚窗台上的黑猫"
+      title="轻抚窗台上的黑猫"
+    ></button>
+
+    <!-- Layer 3: Independent 4K flying courier witch sprite (exact aligned resting spot beneath moon) -->
+    <div class="witch-actor" id="witch-actor" aria-hidden="true">
+      <div class="witch-sprite-inner">
+        <div class="witch-wiggle-wrap">
+          <picture class="witch-picture">
+            <source srcset="assets/images/witch-courier.webp?v=4k4" type="image/webp">
+            <img
+              class="witch-img"
+              src="assets/images/witch-courier.png?v=4k4"
+              alt=""
+              width="836"
+              height="609"
+              decoding="sync"
+            >
+          </picture>
+          <!-- Sub-pixel locked Studio Ghibli watercolor cheek blush + shy hatch strokes -->
+          <svg class="witch-blush" id="witch-blush" viewBox="0 0 60 36" aria-hidden="true">
+            <defs>
+              <radialGradient id="witch-blush-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff536d" stop-opacity="0.72"/>
+                <stop offset="56%" stop-color="#ff6b80" stop-opacity="0.38"/>
+                <stop offset="100%" stop-color="#ff7a8c" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="30" cy="18" rx="26" ry="14" fill="url(#witch-blush-grad)"/>
+            <g stroke="#d93e58" stroke-width="2.1" stroke-linecap="round" opacity="0.78">
+              <line x1="21" y1="22.5" x2="25.2" y2="14.2"/>
+              <line x1="28.6" y1="23.2" x2="32.8" y2="14.6"/>
+              <line x1="36.2" y1="22.4" x2="40.2" y2="14.4"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="witch-interact-trigger"
+      id="witch-interact-trigger"
+      aria-label="轻触送信小魔女，听她说一句星光祝福"
+      title="轻触送信小魔女"
+    ></button>
+    <div class="witch-speech-bubble" id="witch-speech-bubble" role="status" aria-live="polite" hidden>
+      <span class="witch-bubble-text" id="witch-bubble-text"></span>
+      <span class="witch-bubble-tail" aria-hidden="true"></span>
+    </div>
+
+    <!-- Layer 15: Flying glowing courier envelope during the 5-second intro -->
+    <div class="intro-envelope" id="intro-envelope" aria-hidden="true" hidden>
+      <span class="intro-envelope-halo"></span>
+      <picture class="envelope-picture">
+        <source srcset="assets/images/envelope-closed.webp?v=4k" type="image/webp">
+        <img
+          class="envelope-img"
+          src="assets/images/envelope-closed.png?v=4k"
+          alt=""
+          width="1708"
+          height="1046"
+          decoding="sync"
+        >
+      </picture>
+    </div>
+
+    <!-- Layer 16: Foreground golden broomstick ribbon, starlight arcs & bursts -->
+    <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+    <!-- Layer 17: 1.85s 3-Beat Tactile Letter Fold -> Envelope Slip -> Wax-Seal Stamp Ceremony -->
+    <div class="seal-ceremony" id="seal-ceremony" data-paper="vintage" data-letter-font="serif" aria-hidden="true" hidden>
+      <div class="seal-stage-anchor" id="seal-stage-anchor">
+        <!-- Back wall of cotton envelope (rises at Beat 2) -->
+        <div class="seal-env-back"></div>
+
+        <!-- Clipped pocket window extending into sky: holds the 3D folding letter -->
+        <div class="seal-env-clip-window">
+          <div class="seal-fold-letter" id="seal-fold-letter">
+            <!-- Lower stationary half of the letter sheet -->
+            <div class="seal-fold-bottom">
+              <div class="seal-paper-art seal-paper-art-bottom"></div>
+              <div class="seal-fold-bottom-copy">
+                <span class="seal-copy-sig" id="seal-copy-sig">来自 星光邮局</span>
+              </div>
+              <span class="seal-crease-shadow"></span>
+            </div>
+
+            <!-- Upper hinged half folding 180deg down onto lower half -->
+            <div class="seal-fold-top">
+              <div class="seal-fold-top-front">
+                <div class="seal-paper-art seal-paper-art-top"></div>
+                <div class="seal-fold-top-copy">
+                  <span class="seal-copy-to" id="seal-copy-to">致 亲爱的你：</span>
+                  <span class="seal-copy-excerpt" id="seal-copy-excerpt"></span>
+                </div>
+              </div>
+              <div class="seal-fold-top-back"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Front cotton pocket pouch (sits IN FRONT OF sliding folded letter!) -->
+        <svg class="seal-env-front" viewBox="0 0 340 208" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="env-cotton-left" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f6e9cf"/>
+              <stop offset="100%" stop-color="#e7d3b0"/>
+            </linearGradient>
+            <linearGradient id="env-cotton-right" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f3e4c7"/>
+              <stop offset="100%" stop-color="#e3cca6"/>
+            </linearGradient>
+            <linearGradient id="env-cotton-bottom" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f8edd6"/>
+              <stop offset="100%" stop-color="#e9d6b3"/>
+            </linearGradient>
+          </defs>
+          <polygon points="0,0 170,114 0,208" fill="url(#env-cotton-left)" stroke="rgba(138,98,58,0.22)" stroke-width="1"/>
+          <polygon points="340,0 170,114 340,208" fill="url(#env-cotton-right)" stroke="rgba(138,98,58,0.22)" stroke-width="1"/>
+          <polygon points="0,208 170,96 340,208" fill="url(#env-cotton-bottom)" stroke="rgba(138,98,58,0.26)" stroke-width="1.2"/>
+        </svg>
+
+        <!-- Hinged cotton triangular top flap folding shut at Beat 2b -->
+        <div class="seal-env-flap-wrap">
+          <div class="seal-env-flap">
+            <svg class="seal-env-flap-svg" viewBox="0 0 340 124" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="env-cotton-flap" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#faf0db"/>
+                  <stop offset="100%" stop-color="#ebd8b6"/>
+                </linearGradient>
+              </defs>
+              <polygon points="0,0 340,0 170,120" fill="url(#env-cotton-flap)" stroke="rgba(138,98,58,0.3)" stroke-width="1.2"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Beat 3: Real 4K hand-painted sealed envelope + glowing crimson wax stamp impact -->
+        <div class="seal-env-final">
+          <picture class="envelope-picture">
+            <source srcset="assets/images/envelope-closed.webp?v=4k" type="image/webp">
+            <img
+              class="envelope-img"
+              src="assets/images/envelope-closed.png?v=4k"
+              alt=""
+              width="1708"
+              height="1046"
+              decoding="sync"
+            >
+          </picture>
+          <span class="envelope-seal-glow"></span>
+          <span class="envelope-address" id="seal-ceremony-recipient"></span>
+          <span class="seal-wax-impact-ring"></span>
+          <span class="seal-wax-impact-flash"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Layer 18: Smart Starlight Curtain (only shown when browser blocks initial autoplay) -->
+    <button
+      type="button"
+      class="intro-curtain"
+      id="intro-curtain"
+      aria-label="轻触夜空，伴随声音开启今夜的星光来信"
+      hidden
+    >
+      <span class="intro-curtain-inner">
+        <span class="intro-curtain-star-wrap" aria-hidden="true">
+          <span class="intro-curtain-halo"></span>
+          <svg class="intro-curtain-star" viewBox="0 0 32 32" fill="currentColor">
+            <path d="M16 1.5L19.1 12.9L30.5 16L19.1 19.1L16 30.5L12.9 19.1L1.5 16L12.9 12.9L16 1.5Z"/>
+          </svg>
+        </span>
+        <span class="intro-curtain-title" id="intro-curtain-title">轻触夜空，开启今夜的来信</span>
+        <span class="intro-curtain-sub">轻点任意处 · 伴随微风与星光启封</span>
+      </span>
+    </button>
+
+    <!-- Single-line minimal top bar -->
+    <header class="top-bar">
+      <a href="./" class="brand-mark" id="brand-home" aria-label="返回星光邮局欢迎页">
+        <svg class="brand-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 1.5L14.35 9.65L22.5 12L14.35 14.35L12 22.5L9.65 14.35L1.5 12L9.65 9.65L12 1.5Z"/>
+        </svg>
+        <span>星光邮局</span>
+      </a>
+
+      <div class="header-actions" id="header-actions">
+        <button
+          type="button"
+          class="skip-intro-btn"
+          id="btn-skip-intro"
+          aria-label="跳过开场动画"
+        >跳过</button>
+
+        <div class="theme-switcher" id="theme-switcher" role="radiogroup" aria-label="切换页面夜空主题">
+          <button type="button" class="theme-orb" data-theme-choice="midnight" role="radio" aria-checked="true" aria-label="午夜星海主题" title="午夜星海">
+            <span class="theme-orb-dot theme-orb-midnight"></span>
+          </button>
+          <button type="button" class="theme-orb" data-theme-choice="dawn" role="radio" aria-checked="false" aria-label="拂晓微光主题" title="拂晓微光">
+            <span class="theme-orb-dot theme-orb-dawn"></span>
+          </button>
+          <button type="button" class="theme-orb" data-theme-choice="aurora" role="radio" aria-checked="false" aria-label="极光松林主题" title="极光松林">
+            <span class="theme-orb-dot theme-orb-aurora"></span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="icon-btn"
+          id="btn-sound"
+          aria-label="关闭氛围与音效"
+          aria-pressed="false"
+          title="星光氛围与音效开关"
+        >
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M18.6 5.8a9 9 0 0 1 0 12.4"/>
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+            <path d="M22 9l-6 6"/>
+            <path d="M16 9l6 6"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Foreground interactive stage -->
+    <main class="scene-shell">
+      <!-- Task 1: Welcome Scene (Intro endpoint == Welcome start!) -->
+      <section class="scene" id="scene-welcome" aria-labelledby="welcome-title">
+        <button
+          type="button"
+          class="envelope-trigger"
+          id="welcome-envelope"
+          aria-label="轻触未启封的星光信封，拆开来信"
+        >
+          <picture class="envelope-picture">
+            <source srcset="assets/images/envelope-closed.webp?v=4k" type="image/webp">
+            <img
+              class="envelope-img"
+              src="assets/images/envelope-closed.png?v=4k"
+              alt="盖着绛红星光火漆印的未启封手绘棉纸信封"
+              width="1708"
+              height="1046"
+              decoding="sync"
+            >
+          </picture>
+          <span class="envelope-seal-glow" aria-hidden="true"></span>
+          <span class="envelope-address" id="envelope-recipient" hidden></span>
+        </button>
+
+        <h1 class="welcome-title" id="welcome-title">星光邮局</h1>
+        <p class="welcome-subtitle" id="welcome-subtitle">轻触发光的信封，收集五颗星光拆开它。</p>
+
+        <div class="welcome-actions">
+          <button type="button" class="btn-text-link" id="btn-compose-entry">我要寄一封信</button>
+        </div>
+      </section>
+
+      <!-- Task 2: Falling Starlight Collection & Centered Wax-Seal Unlock Scene -->
+      <section class="scene scene-game" id="scene-game" aria-label="收集五颗坠落的星光" hidden>
+        <div class="game-center-stage">
+          <div class="dock-envelope" id="dock-envelope" data-charge="0" aria-hidden="true">
+            <picture class="dock-envelope-picture">
+              <source srcset="assets/images/envelope-closed.webp?v=4k" type="image/webp">
+              <img
+                class="dock-envelope-img"
+                src="assets/images/envelope-closed.png?v=4k"
+                alt=""
+                width="1708"
+                height="1046"
+                decoding="sync"
+              >
+            </picture>
+            <span class="envelope-address game-envelope-address" id="game-envelope-recipient" hidden></span>
+
+            <!-- Centered over the crimson wax seal: pure painterly escalating luminosity -->
+            <div class="dock-seal-anchor" id="dock-seal-anchor">
+              <span class="dock-seal-bloom"></span>
+              <span class="dock-seal-energy"></span>
+            </div>
+          </div>
+
+          <p class="game-first-hint" id="game-first-hint" aria-hidden="true">轻点夜空中坠落的星光</p>
+          <span class="sr-only" id="game-sr-status" aria-live="polite">已收集 0 颗，共 5 颗星光</span>
+        </div>
+
+        <!-- Falling stars layer sits ABOVE centered envelope so stars are always visible & clickable -->
+        <div class="star-field" id="star-field" role="group" aria-label="从夜空坠落的星光"></div>
+      </section>
+
+      <!-- Task 3: Opened 4K Hand-Painted Parchment Blessing Letter Reveal -->
+      <section class="scene scene-letter" id="scene-letter" aria-labelledby="letter-salutation" hidden>
+        <div class="letter-stage is-letter-unfolding" id="letter-stage">
+          <article class="letter-sheet" id="letter-sheet" data-paper="vintage" data-letter-font="serif">
+            <picture class="letter-sheet-bg" aria-hidden="true">
+              <source id="letter-sheet-webp" srcset="assets/images/letter-sheet.webp?v=4k4" type="image/webp">
+              <img
+                class="letter-sheet-img"
+                id="letter-sheet-img"
+                src="assets/images/letter-sheet.png?v=4k4"
+                alt=""
+                width="2000"
+                height="2894"
+                decoding="sync"
+              >
+            </picture>
+
+            <div class="letter-paper-content">
+              <h2 class="letter-salutation" id="letter-salutation">致 亲爱的你：</h2>
+
+              <div class="letter-body-scroll" id="letter-body-scroll" tabindex="0" aria-label="祝福正文">
+                <div class="letter-body" id="letter-body"></div>
+              </div>
+
+              <footer class="letter-signature-block">
+                <p class="letter-signature" id="letter-signature">来自 星光邮局</p>
+              </footer>
+            </div>
+          </article>
+
+          <div class="letter-actions">
+            <button type="button" class="btn-letter-reply" id="btn-letter-reply">
+              <svg class="btn-letter-reply-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/>
+                <line x1="16" y1="8" x2="2" y2="22"/>
+                <line x1="17.5" y1="15" x2="9" y2="15"/>
+              </svg>
+              <span id="btn-letter-reply-label">回一封信</span>
+            </button>
+            <button type="button" class="letter-action-link" id="btn-letter-replay">重新体验</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Task 4: Immersive WYSIWYG 4K Stationery Composer (3 Papers + 4 Fonts + Unlimited Length) -->
+      <section class="scene scene-compose" id="scene-compose" aria-label="定制一封星光祝福信" hidden>
+        <form class="compose-stage" id="compose-form" novalidate>
+          <div class="letter-sheet compose-sheet" id="compose-sheet" data-paper="vintage" data-letter-font="serif">
+            <picture class="letter-sheet-bg" aria-hidden="true">
+              <source id="compose-sheet-webp" srcset="assets/images/letter-sheet.webp?v=4k4" type="image/webp">
+              <img
+                class="letter-sheet-img"
+                id="compose-sheet-img"
+                src="assets/images/letter-sheet.png?v=4k4"
+                alt=""
+                width="2000"
+                height="2894"
+                decoding="sync"
+              >
+            </picture>
+
+            <!-- Diegetic magical crest trigger right over the top-center Sun / Moon / Polaris -->
+            <span class="compose-zoom-whisper" id="compose-zoom-whisper" aria-hidden="true">轻触星徽，施法放大信笺</span>
+            <button
+              type="button"
+              class="compose-crest-magic"
+              id="btn-compose-zoom"
+              aria-pressed="false"
+              aria-label="轻点星徽，施展魔法放大信纸"
+              title="轻点施展魔法，放大信纸书写"
+            >
+              <span class="compose-crest-aura" aria-hidden="true"></span>
+              <span class="compose-crest-ring" aria-hidden="true"></span>
+            </button>
+            <div class="compose-magic-sheen" aria-hidden="true"></div>
+
+            <div class="letter-paper-content compose-paper-content">
+              <div class="compose-salutation-row">
+                <label class="compose-prefix" for="input-to">致</label>
+                <input
+                  type="text"
+                  id="input-to"
+                  name="to"
+                  class="compose-inline-input"
+                  maxlength="40"
+                  placeholder="收件人姓名"
+                  autocomplete="off"
+                  required
+                >
+                <span class="compose-suffix" aria-hidden="true">：</span>
+              </div>
+
+              <div class="compose-body-wrap">
+                <textarea
+                  id="input-msg"
+                  name="msg"
+                  class="compose-textarea"
+                  placeholder="写下想穿过星海寄给 TA 的话……"
+                  required
+                ></textarea>
+              </div>
+
+              <div class="compose-meta-row">
+                <div class="compose-preset-confirm" id="preset-confirm-note" role="alertdialog" aria-labelledby="preset-confirm-text" hidden>
+                  <p class="preset-confirm-text" id="preset-confirm-text">套用范本将替换已写内容？</p>
+                  <div class="preset-confirm-actions">
+                    <button type="button" class="preset-confirm-btn is-primary" id="btn-preset-confirm">替换正文</button>
+                    <button type="button" class="preset-confirm-btn is-cancel" id="btn-preset-cancel">取消</button>
+                  </div>
+                </div>
+                <div class="compose-ink-presets" id="compose-ink-presets" role="group" aria-label="魔女墨印祝福范本">
+                  <button
+                    type="button"
+                    class="ink-stamp-trigger"
+                    id="btn-ink-stamp"
+                    aria-expanded="false"
+                    aria-controls="ink-presets-tray"
+                    aria-label="悬停或轻点执笔魔女墨印，展开祝福范本"
+                    title="悬停或轻点，墨染展开祝福范本"
+                  >
+                    <img
+                      class="ink-stamp-img"
+                      id="ink-stamp-img"
+                      src="assets/images/witch-stamp-vintage.png?v=4k"
+                      alt=""
+                      width="512"
+                      height="512"
+                      decoding="sync"
+                    >
+                  </button>
+
+                  <span class="ink-wash-layer" aria-hidden="true">
+                    <span class="ink-wash-cloud ink-wash-primary"></span>
+                    <span class="ink-wash-cloud ink-wash-tendril"></span>
+                  </span>
+
+                  <span class="ink-stamp-whisper" id="ink-stamp-whisper" aria-hidden="true">轻抚墨印，化出范本</span>
+
+                  <div class="ink-presets-tray" id="ink-presets-tray">
+                    <button type="button" class="compose-preset-btn" data-preset="birthday">生日</button>
+                    <span class="ink-preset-dot" aria-hidden="true">·</span>
+                    <button type="button" class="compose-preset-btn" data-preset="miss">想念</button>
+                    <span class="ink-preset-dot" aria-hidden="true">·</span>
+                    <button type="button" class="compose-preset-btn" data-preset="journey">新程</button>
+                    <span class="ink-preset-dot" aria-hidden="true">·</span>
+                    <button type="button" class="compose-preset-btn" data-preset="wish">祝福</button>
+                  </div>
+                </div>
+                <span class="compose-counter" id="compose-counter" aria-live="polite">已写 0 字</span>
+              </div>
+
+              <div class="compose-signature-row">
+                <label class="compose-prefix compose-from-prefix" for="input-from">来自</label>
+                <input
+                  type="text"
+                  id="input-from"
+                  name="from"
+                  class="compose-inline-input compose-from-input"
+                  maxlength="40"
+                  placeholder="你的落款"
+                  autocomplete="off"
+                  required
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="compose-footer">
+            <div class="compose-style-dock">
+              <div class="compose-dock-group" role="radiogroup" aria-label="选择信纸款式">
+                <button type="button" class="compose-style-pill" data-paper-choice="vintage" role="radio" aria-checked="true">
+                  <span class="paper-swatch paper-swatch-vintage"></span>
+                  <span>盛夏</span>
+                </button>
+                <button type="button" class="compose-style-pill" data-paper-choice="sakura" role="radio" aria-checked="false">
+                  <span class="paper-swatch paper-swatch-sakura"></span>
+                  <span>落樱</span>
+                </button>
+                <button type="button" class="compose-style-pill" data-paper-choice="snow" role="radio" aria-checked="false">
+                  <span class="paper-swatch paper-swatch-snow"></span>
+                  <span>初雪</span>
+                </button>
+              </div>
+
+              <span class="compose-dock-sep" aria-hidden="true"></span>
+
+              <div class="compose-dock-group" role="radiogroup" aria-label="选择信笺字体">
+                <button type="button" class="compose-style-pill compose-font-pill font-preview-serif" data-font-choice="serif" role="radio" aria-checked="true">宋体</button>
+                <button type="button" class="compose-style-pill compose-font-pill font-preview-kai" data-font-choice="kai" role="radio" aria-checked="false">文楷</button>
+                <button type="button" class="compose-style-pill compose-font-pill font-preview-hand" data-font-choice="hand" role="radio" aria-checked="false">手写</button>
+                <button type="button" class="compose-style-pill compose-font-pill font-preview-brush" data-font-choice="brush" role="radio" aria-checked="false">笔墨</button>
+              </div>
+            </div>
+
+            <div class="compose-actions">
+              <button type="submit" class="btn-letter-reply btn-compose-seal" id="btn-seal-letter">
+                <span class="btn-witch-icon" aria-hidden="true"></span>
+                <span>封缄并生成链接</span>
+              </button>
+              <button type="button" class="letter-action-link" id="btn-compose-cancel">返回</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Task 6: Wax-Seal Fold & Share Ceremony -->
+      <section class="scene scene-share" id="scene-share" aria-labelledby="share-title" hidden>
+        <div class="share-stage" id="share-stage">
+          <div class="share-envelope-display" id="share-envelope-display" aria-hidden="true">
+            <picture class="envelope-picture">
+              <source srcset="assets/images/envelope-closed.webp?v=4k" type="image/webp">
+              <img
+                class="envelope-img"
+                src="assets/images/envelope-closed.png?v=4k"
+                alt=""
+                width="1708"
+                height="1046"
+                decoding="sync"
+              >
+            </picture>
+            <span class="envelope-seal-glow"></span>
+            <span class="envelope-address" id="share-envelope-recipient"></span>
+          </div>
+
+          <h2 class="share-title" id="share-title">信件已封缄</h2>
+          <p class="share-subtitle" id="share-subtitle">专属链接已备好，发送给收信人即可拆封。</p>
+
+          <div class="share-actions">
+            <button type="button" class="btn-primary" id="btn-copy-share">
+              <svg class="btn-primary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+              <span id="btn-copy-share-label">复制分享链接</span>
+            </button>
+
+            <div class="share-secondary-links">
+              <button type="button" class="letter-action-link" id="btn-preview-recipient">以收信人视角试看</button>
+              <span class="letter-action-sep" aria-hidden="true">·</span>
+              <button type="button" class="letter-action-link" id="btn-edit-letter">修改信件</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Non-intrusive toast feedback -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script defer src="js/codec.js?v=4"></script>
+  <script defer src="js/audio.js?v=9"></script>
+  <script defer src="js/sky.js?v=7"></script>
+  <script defer src="js/cat.js?v=3"></script>
+  <script defer src="js/intro.js?v=6"></script>
+  <script defer src="js/game.js?v=4"></script>
+  <script defer src="js/app.js?v=22"></script>
+</body>
+</html>

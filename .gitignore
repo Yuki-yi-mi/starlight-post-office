@@ -1,0 +1,11 @@
+# Netlify local link state (never commit)
+.netlify/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/

@@ -1,0 +1,149 @@
+/* ==========================================================================
+   星光邮局 v1.0 — Design Tokens & Three Night/Twilight Atmospheric Themes
+   Harmonized with the 4K Ghibli night bay + 3 bespoke 4K stationery sheets
+   ========================================================================== */
+
+:root {
+  /* Core UI Typography */
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "Source Han Serif SC", Georgia, serif;
+  --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+
+  /* 4 Curated Letter Calligraphy Fonts */
+  --letter-font-serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --letter-font-kai: "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", serif;
+  --letter-font-hand: "Long Cang", "Kaiti SC", "STKaiti", "KaiTi", cursive;
+  --letter-font-brush: "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", cursive;
+
+  /* 3-step body scale (Hero H1 & navbar brand wordmark exempt) */
+  --text-heading: 1.25rem;   /* 20px */
+  --text-body: 1rem;         /* 16px */
+  --text-sm: 0.875rem;       /* 14px */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-base: 320ms;
+  --dur-slow: 640ms;
+
+  /* Safe areas & layout */
+  --header-height: 68px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Theme 1: 午夜星海 (Default — matched to 4K Real-ESRGAN backdrop #09183B) */
+[data-theme="midnight"] {
+  --sky-top: #06102b;
+  --sky-mid: #09183b;
+  --sky-horizon: #10244d;
+
+  --surface-glass: rgba(13, 22, 53, 0.58);
+  --surface-glass-border: rgba(243, 207, 122, 0.28);
+  --surface-toast: rgba(13, 22, 53, 0.92);
+
+  --text-primary: #fcf6e8;
+  --text-muted: #d4def2;
+  --text-subtle: #aebcd8;
+  --text-shadow-hero: 0 2px 24px rgba(6, 12, 32, 0.72), 0 0 32px rgba(244, 211, 126, 0.18);
+  --text-shadow-ui: 0 2px 12px rgba(6, 12, 32, 0.85);
+  --subtitle-color: #f8edd6;
+  --subtitle-accent: #ffe08a;
+  --subtitle-accent-glow: 0 2px 14px rgba(5, 10, 28, 0.92), 0 0 18px rgba(255, 220, 122, 0.56);
+
+  --accent-gold: #f4d37e;
+  --accent-gold-soft: rgba(244, 211, 126, 0.32);
+  --accent-crimson: #9f2c27;
+  --star-color: #ffe694;
+  --star-ring: rgba(255, 240, 184, 0.78);
+  --star-glow-inner: rgba(255, 238, 168, 0.92);
+  --star-glow-outer: rgba(244, 204, 108, 0.58);
+  --star-glow-mist: rgba(255, 238, 178, 0.14);
+  --star-core-tint: rgba(255, 253, 238, 0.96);
+
+  --cta-bg-start: #f6dc96;
+  --cta-bg-end: #dfa74d;
+  --cta-ink: #1e1409;
+  --cta-border: rgba(255, 245, 214, 0.55);
+  --cta-shadow: rgba(244, 211, 126, 0.36);
+
+  --envelope-aura: rgba(244, 206, 120, 0.22);
+  --envelope-ink: #4a3121;
+}
+
+/* Theme 2: 拂晓微光 (Native 4K Blue-Hour Dawn Bay — top sky matched #1D1641) */
+[data-theme="dawn"] {
+  --sky-top: #150f30;
+  --sky-mid: #1d1641;
+  --sky-horizon: #492458;
+
+  --surface-glass: rgba(42, 24, 54, 0.62);
+  --surface-glass-border: rgba(255, 216, 188, 0.32);
+  --surface-toast: rgba(44, 24, 54, 0.92);
+
+  --text-primary: #fff7f0;
+  --text-muted: #f2d9e0;
+  --text-subtle: #d5b6c4;
+  --text-shadow-hero: 0 2px 24px rgba(28, 12, 36, 0.78), 0 0 32px rgba(255, 204, 174, 0.24);
+  --text-shadow-ui: 0 2px 12px rgba(28, 12, 36, 0.86);
+  --subtitle-color: #fdebe2;
+  --subtitle-accent: #ffd4a8;
+  --subtitle-accent-glow: 0 2px 14px rgba(28, 12, 36, 0.92), 0 0 18px rgba(255, 198, 152, 0.56);
+
+  --accent-gold: #ffd8b0;
+  --accent-gold-soft: rgba(255, 210, 174, 0.34);
+  --accent-crimson: #b83b4b;
+  --star-color: #ffc6e0;
+  --star-ring: rgba(255, 178, 214, 0.88);
+  --star-glow-inner: rgba(255, 194, 224, 0.96);
+  --star-glow-outer: rgba(255, 128, 182, 0.68);
+  --star-glow-mist: rgba(255, 148, 198, 0.24);
+  --star-core-tint: rgba(255, 236, 246, 0.98);
+
+  --cta-bg-start: #ffe2bd;
+  --cta-bg-end: #eb9d76;
+  --cta-ink: #29141b;
+  --cta-border: rgba(255, 240, 224, 0.6);
+  --cta-shadow: rgba(255, 196, 156, 0.38);
+
+  --envelope-aura: rgba(255, 206, 172, 0.26);
+  --envelope-ink: #4a2d2d;
+}
+
+/* Theme 3: 极光松林 (Native 4K Nordic Aurora Bay — top sky matched #022930) */
+[data-theme="aurora"] {
+  --sky-top: #021c22;
+  --sky-mid: #022930;
+  --sky-horizon: #08393d;
+
+  --surface-glass: rgba(10, 32, 33, 0.62);
+  --surface-glass-border: rgba(154, 240, 204, 0.3);
+  --surface-toast: rgba(10, 32, 33, 0.92);
+
+  --text-primary: #f2fcf7;
+  --text-muted: #cce8de;
+  --text-subtle: #9ac4b6;
+  --text-shadow-hero: 0 2px 24px rgba(4, 18, 20, 0.78), 0 0 32px rgba(146, 240, 202, 0.22);
+  --text-shadow-ui: 0 2px 12px rgba(4, 18, 20, 0.88);
+  --subtitle-color: #e6f8f0;
+  --subtitle-accent: #9ef2c8;
+  --subtitle-accent-glow: 0 2px 14px rgba(4, 18, 20, 0.92), 0 0 18px rgba(140, 240, 196, 0.52);
+
+  --accent-gold: #9ef0c4;
+  --accent-gold-soft: rgba(154, 240, 198, 0.3);
+  --accent-crimson: #a83c38;
+  --star-color: #d6ffea;
+  --star-ring: rgba(188, 252, 220, 0.8);
+  --star-glow-inner: rgba(204, 255, 232, 0.94);
+  --star-glow-outer: rgba(128, 238, 192, 0.58);
+  --star-glow-mist: rgba(154, 244, 206, 0.18);
+  --star-core-tint: rgba(240, 255, 248, 0.96);
+
+  --cta-bg-start: #baf6d4;
+  --cta-bg-end: #6acfa2;
+  --cta-ink: #082018;
+  --cta-border: rgba(224, 255, 240, 0.58);
+  --cta-shadow: rgba(140, 236, 192, 0.34);
+
+  --envelope-aura: rgba(154, 238, 202, 0.24);
+  --envelope-ink: #2d3e34;
+}
