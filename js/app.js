@@ -275,6 +275,7 @@
     var bodyEl = document.getElementById("letter-body");
     var bodyScrollEl = document.getElementById("letter-body-scroll");
     var signatureEl = document.getElementById("letter-signature");
+    var replyLabelEl = document.getElementById("btn-letter-reply-label");
     var letter = state.letter;
 
     applyPaperToSheet(letterSheet, letterWebp, letterImg, letter.paper);
@@ -286,6 +287,10 @@
     renderLetterParagraphs(bodyEl, letter.msg);
     if (signatureEl) {
       signatureEl.textContent = "来自 " + letter.from;
+    }
+    if (replyLabelEl) {
+      var isFriendLetter = Boolean(state.isShared && letter && letter.from && letter.from !== "星光邮局");
+      replyLabelEl.textContent = isFriendLetter ? "回一封信" : "写一封信";
     }
     if (bodyScrollEl) {
       bodyScrollEl.scrollTop = 0;
@@ -1640,7 +1645,10 @@
 
     if (btnLetterReply) {
       btnLetterReply.addEventListener("click", function () {
-        openComposer("reply");
+        var isFriendLetter = Boolean(
+          appState.isShared && appState.letter && appState.letter.from && appState.letter.from !== "星光邮局"
+        );
+        openComposer(isFriendLetter ? "reply" : "new");
       });
     }
 
