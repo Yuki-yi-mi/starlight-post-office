@@ -1,5 +1,6 @@
-# Netlify local link state (never commit)
+# Netlify local link state & dependencies (never commit)
 .netlify/
+node_modules/
 
 # OS & editor artifacts
 .DS_Store

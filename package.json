@@ -1,0 +1,12 @@
+{
+  "name": "starlight-post-office",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^6.1.2"
+  }
+}

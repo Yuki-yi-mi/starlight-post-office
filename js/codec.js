@@ -228,15 +228,25 @@
 
   function extractTokenFromLocation(loc) {
     var searchParams = new URLSearchParams(loc.search || "");
+    if (searchParams.has("m")) {
+      return { kind: "short", value: (searchParams.get("m") || "").trim().toLowerCase() };
+    }
     if (searchParams.has("d")) {
       return { kind: "data", value: searchParams.get("d") || "" };
     }
     var rawHash = (loc.hash || "").replace(/^#/, "");
     if (rawHash) {
       var hashParams = new URLSearchParams(rawHash);
+      if (hashParams.has("m")) {
+        return { kind: "short", value: (hashParams.get("m") || "").trim().toLowerCase() };
+      }
       if (hashParams.has("d")) {
         return { kind: "data", value: hashParams.get("d") || "" };
       }
+    }
+    var pathMatch = String(loc.pathname || "").match(/\/m\/([a-z0-9]{6,16})\/?$/i);
+    if (pathMatch) {
+      return { kind: "short", value: pathMatch[1].toLowerCase() };
     }
     if (searchParams.has("to")) {
       return { kind: "preview_to", value: searchParams.get("to") || "" };
@@ -268,6 +278,73 @@
     });
   }
 
+  function supportsShortLinkApi(loc) {
+    var source = loc || global.location;
+    if (!source || typeof global.fetch !== "function") return false;
+    if (source.protocol !== "http:" && source.protocol !== "https:") return false;
+    var host = String(source.hostname || "").toLowerCase();
+    // Skip serverless POST on pure-static GitHub Pages to avoid noisy 405 logs
+    if (host.slice(-10) === ".github.io") return false;
+    return true;
+  }
+
+  function createShortShareUrlAsync(letter, loc) {
+    var source = loc || global.location;
+    var fallbackPromise = buildShareUrlAsync(letter, source);
+
+    if (!supportsShortLinkApi(source)) {
+      return fallbackPromise.then(function (url) {
+        return { url: url, isShort: false };
+      });
+    }
+
+    var controller = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, 2600)
+      : null;
+
+    var payload = {
+      to: sanitizeLine(letter && letter.to, MAX_NAME_LEN, DEFAULT_LETTER.to),
+      from: sanitizeLine(letter && letter.from, MAX_NAME_LEN, DEFAULT_LETTER.from),
+      msg: sanitizeMessage(letter && letter.msg, MAX_MSG_LEN, DEFAULT_LETTER.msg),
+      theme: sanitizeTheme(letter && letter.theme),
+      paper: sanitizePaper(letter && letter.paper),
+      font: sanitizeFont(letter && letter.font)
+    };
+
+    return global
+      .fetch("/api/letters", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined
+      })
+      .then(function (res) {
+        if (timer) clearTimeout(timer);
+        if (!res.ok) throw new Error("short_api_unavailable");
+        return res.json();
+      })
+      .then(function (data) {
+        if (data && typeof data.id === "string" && /^[a-z0-9]{6,16}$/.test(data.id)) {
+          var origin = source && source.origin && source.origin !== "null" ? source.origin : "";
+          var shortUrl = origin ? origin + "/m/" + data.id : "/m/" + data.id;
+          return { url: shortUrl, id: data.id, isShort: true };
+        }
+        throw new Error("invalid_short_response");
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        return fallbackPromise.then(function (url) {
+          return { url: url, isShort: false };
+        });
+      });
+  }
+
   function parseFromLocation(loc) {
     var source = loc || global.location;
     var token = extractTokenFromLocation(source);
@@ -278,6 +355,24 @@
         isShared: false,
         hasError: false,
         needsAsync: false
+      };
+    }
+
+    if (token.kind === "short") {
+      if (!/^[a-z0-9]{6,16}$/.test(token.value)) {
+        return {
+          letter: Object.assign({}, DEFAULT_LETTER),
+          isShared: false,
+          hasError: true,
+          needsAsync: false
+        };
+      }
+      return {
+        letter: Object.assign({}, DEFAULT_LETTER),
+        isShared: true,
+        hasError: false,
+        needsAsync: true,
+        shortId: token.value
       };
     }
 
@@ -332,6 +427,53 @@
     if (!syncResult.needsAsync) {
       return Promise.resolve(syncResult);
     }
+    if (syncResult.shortId) {
+      if (typeof global.fetch !== "function") {
+        return Promise.resolve({
+          letter: Object.assign({}, DEFAULT_LETTER),
+          isShared: false,
+          hasError: true,
+          needsAsync: false
+        });
+      }
+      return global
+        .fetch("/api/letters/" + encodeURIComponent(syncResult.shortId), {
+          headers: { Accept: "application/json" }
+        })
+        .then(function (res) {
+          if (!res.ok) throw new Error("short_not_found");
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || !data.letter || typeof data.letter !== "object") {
+            throw new Error("short_invalid_payload");
+          }
+          var raw = data.letter;
+          var msg = sanitizeMessage(raw.msg, MAX_MSG_LEN, "");
+          if (!msg) throw new Error("short_empty_msg");
+          return {
+            letter: {
+              to: sanitizeLine(raw.to, MAX_NAME_LEN, DEFAULT_LETTER.to),
+              from: sanitizeLine(raw.from, MAX_NAME_LEN, DEFAULT_LETTER.from),
+              msg: msg,
+              theme: sanitizeTheme(raw.theme),
+              paper: sanitizePaper(raw.paper),
+              font: sanitizeFont(raw.font)
+            },
+            isShared: true,
+            hasError: false,
+            needsAsync: false
+          };
+        })
+        .catch(function () {
+          return {
+            letter: Object.assign({}, DEFAULT_LETTER),
+            isShared: false,
+            hasError: true,
+            needsAsync: false
+          };
+        });
+    }
     return decodeLetterAsync(syncResult.rawToken).then(
       function (decoded) {
         return {
@@ -370,6 +512,7 @@
     decodeLetterAsync: decodeLetterAsync,
     buildShareUrl: buildShareUrl,
     buildShareUrlAsync: buildShareUrlAsync,
+    createShortShareUrlAsync: createShortShareUrlAsync,
     parseFromLocation: parseFromLocation,
     parseFromLocationAsync: parseFromLocationAsync
   };

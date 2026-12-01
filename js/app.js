@@ -1205,7 +1205,7 @@
       );
     }
 
-    function showCopyShareFeedback(copied, silentHint, isExtraLong) {
+    function showCopyShareFeedback(copied, silentHint, isExtraLong, isShort) {
       if (copied) {
         if (btnCopyShareLabel) {
           btnCopyShareLabel.textContent = "已复制分享链接";
@@ -1214,12 +1214,12 @@
             btnCopyShareLabel.textContent = "复制分享链接";
           }, 2400);
         }
-        if (isExtraLong) {
+        if (isExtraLong && !isShort) {
           showToast("信件已封缄并复制链接（长信超过2000字，建议发送前先试开确认）");
         } else {
           showToast(
             silentHint
-              ? "信件已封缄，分享链接已自动复制"
+              ? (isShort ? "信件已封缄，极短分享链接已自动复制" : "信件已封缄，分享链接已自动复制")
               : "已复制分享链接，发给 TA 拆封吧"
           );
         }
@@ -1330,146 +1330,148 @@
       clearComposeWhispers();
       clearSealCeremony();
 
-      codec.buildShareUrlAsync(draft, global.location).then(function (url) {
-        appState.shareUrl = url;
+      // Start generating the 1-line short link (with instant ?d= fallback) in parallel with Beat 1!
+      var shareResultPromise = codec.createShortShareUrlAsync(draft, global.location);
+      var earlyCopyPromise = shareResultPromise.then(function (result) {
+        appState.shareUrl = result.url;
+        return copyTextToClipboard(result.url).then(function (copied) {
+          return { copied: copied, isShort: Boolean(result.isShort) };
+        });
+      });
 
-        // Capture clipboard write immediately while submit user-activation is fresh!
-        var earlyCopyPromise = copyTextToClipboard(url);
+      var paperLabel = (PAPER_CONFIG[draft.paper] || PAPER_CONFIG.vintage).label;
+      var fontLabel = (FONT_CONFIG[draft.font] || FONT_CONFIG.serif).label;
+      if (shareEnvelopeRecipient) {
+        shareEnvelopeRecipient.textContent = "致 " + draft.to;
+        shareEnvelopeRecipient.hidden = false;
+      }
+      if (shareSubtitle) {
+        shareSubtitle.textContent =
+          "寄给 " + draft.to + " 的「" + paperLabel + " · " + fontLabel + "」星光信已就绪，把专属链接发给 TA 吧。";
+      }
+      if (btnCopyShareLabel) {
+        btnCopyShareLabel.textContent = "复制分享链接";
+      }
 
-        var paperLabel = (PAPER_CONFIG[draft.paper] || PAPER_CONFIG.vintage).label;
-        var fontLabel = (FONT_CONFIG[draft.font] || FONT_CONFIG.serif).label;
-        if (shareEnvelopeRecipient) {
-          shareEnvelopeRecipient.textContent = "致 " + draft.to;
-          shareEnvelopeRecipient.hidden = false;
-        }
-        if (shareSubtitle) {
-          shareSubtitle.textContent =
-            "寄给 " + draft.to + " 的「" + paperLabel + " · " + fontLabel + "」星光信已就绪，把专属链接发给 TA 吧。";
-        }
-        if (btnCopyShareLabel) {
-          btnCopyShareLabel.textContent = "复制分享链接";
-        }
+      var reducedMotion = global.matchMedia
+        ? global.matchMedia("(prefers-reduced-motion: reduce)").matches
+        : false;
 
-        var reducedMotion = global.matchMedia
-          ? global.matchMedia("(prefers-reduced-motion: reduce)").matches
-          : false;
-
-        if (reducedMotion || !sealCeremonyEl || !sealStageAnchorEl) {
-          audio.playSealStamp();
-          sky.spawnBurstAt(global.innerWidth * 0.5, global.innerHeight * 0.44, 1.35);
-          transitionScenes(
-            composeScene,
-            shareScene,
-            function () {
-              appState.currentScene = "share";
-              stageEl.classList.remove("is-letter-reading");
-              syncSceneAudioAndCatState("share");
-              if (shareEnvelopeDisplay) {
-                shareEnvelopeDisplay.classList.remove("is-seal-stamped");
-                void shareEnvelopeDisplay.offsetWidth;
-                shareEnvelopeDisplay.classList.add("is-seal-stamped");
-              }
-            },
-            function () {
-              appState.transitioning = false;
-              earlyCopyPromise.then(function (copied) {
-                showCopyShareFeedback(copied, true, isExtraLong);
-              });
+      if (reducedMotion || !sealCeremonyEl || !sealStageAnchorEl) {
+        audio.playSealStamp();
+        sky.spawnBurstAt(global.innerWidth * 0.5, global.innerHeight * 0.44, 1.35);
+        transitionScenes(
+          composeScene,
+          shareScene,
+          function () {
+            appState.currentScene = "share";
+            stageEl.classList.remove("is-letter-reading");
+            syncSceneAudioAndCatState("share");
+            if (shareEnvelopeDisplay) {
+              shareEnvelopeDisplay.classList.remove("is-seal-stamped");
+              void shareEnvelopeDisplay.offsetWidth;
+              shareEnvelopeDisplay.classList.add("is-seal-stamped");
             }
-          );
-          return;
+          },
+          function () {
+            appState.transitioning = false;
+            earlyCopyPromise.then(function (res) {
+              showCopyShareFeedback(res.copied, true, isExtraLong, res.isShort);
+            });
+          }
+        );
+        return;
+      }
+
+      // Measure exact pixel landing rect of #share-envelope-display for a zero-jump handoff!
+      var targetRect = measureShareEnvelopeRect();
+      sealCeremonyEl.setAttribute("data-paper", draft.paper);
+      sealCeremonyEl.setAttribute("data-letter-font", draft.font);
+      if (sealCopyToEl) sealCopyToEl.textContent = "致 " + draft.to + "：";
+      if (sealCopyExcerptEl) sealCopyExcerptEl.textContent = draft.msg;
+      if (sealCopySigEl) sealCopySigEl.textContent = "来自 " + draft.from;
+      if (sealCeremonyRecipientEl) {
+        sealCeremonyRecipientEl.textContent = "致 " + draft.to;
+      }
+
+      sealStageAnchorEl.style.left = targetRect.left.toFixed(1) + "px";
+      sealStageAnchorEl.style.top = targetRect.top.toFixed(1) + "px";
+      sealStageAnchorEl.style.width = targetRect.width.toFixed(1) + "px";
+      sealStageAnchorEl.style.height = targetRect.height.toFixed(1) + "px";
+
+      // Beat 1 (0–650ms): Compose softly exits while the chosen stationery folds in 3D
+      composeScene.classList.add("is-exiting");
+      sealCeremonyEl.hidden = false;
+      sealCeremonyEl.classList.add("is-phase-fold");
+
+      sealCeremonyTimers.push(setTimeout(function () {
+        composeScene.hidden = true;
+        composeScene.classList.remove("is-exiting");
+        stageEl.classList.remove("is-letter-reading");
+      }, 200));
+
+      global.requestAnimationFrame(function () {
+        global.requestAnimationFrame(function () {
+          if (!sealCeremonyEl || sealCeremonyEl.hidden) return;
+          sealCeremonyEl.classList.add("is-phase-fold-active");
+          if (typeof audio.playPaperFold === "function") {
+            audio.playPaperFold();
+          }
+        });
+      });
+
+      // Beat 2a (650ms): Open cotton envelope rises & folded letter slips smoothly inside pocket
+      sealCeremonyTimers.push(setTimeout(function () {
+        if (!sealCeremonyEl) return;
+        sealCeremonyEl.classList.add("is-phase-slip");
+        if (typeof audio.playEnvelopeSlip === "function") {
+          audio.playEnvelopeSlip();
         }
+      }, 650));
 
-        // Measure exact pixel landing rect of #share-envelope-display for a zero-jump handoff!
-        var targetRect = measureShareEnvelopeRect();
-        sealCeremonyEl.setAttribute("data-paper", draft.paper);
-        sealCeremonyEl.setAttribute("data-letter-font", draft.font);
-        if (sealCopyToEl) sealCopyToEl.textContent = "致 " + draft.to + "：";
-        if (sealCopyExcerptEl) sealCopyExcerptEl.textContent = draft.msg;
-        if (sealCopySigEl) sealCopySigEl.textContent = "来自 " + draft.from;
-        if (sealCeremonyRecipientEl) {
-          sealCeremonyRecipientEl.textContent = "致 " + draft.to;
+      // Beat 2b (970ms): Triangular cotton flap folds snugly shut
+      sealCeremonyTimers.push(setTimeout(function () {
+        if (!sealCeremonyEl) return;
+        sealCeremonyEl.classList.add("is-phase-flap");
+      }, 970));
+
+      // Beat 3 (1300ms): 4K sealed envelope blooms + crimson wax-seal impact + cat & witch celebrate!
+      sealCeremonyTimers.push(setTimeout(function () {
+        if (!sealCeremonyEl) return;
+        sealCeremonyEl.classList.add("is-phase-stamp");
+        audio.playSealStamp();
+
+        var sealX = targetRect.left + targetRect.width * 0.49;
+        var sealY = targetRect.top + targetRect.height * 0.56;
+        sky.spawnBurstAt(sealX, sealY, 1.45);
+        sky.spawnMeteor(true);
+        if (cat) {
+          cat.blink(true);
+          cat.twitchEar(true);
         }
+        if (intro && typeof intro.celebrateSealDust === "function") {
+          intro.celebrateSealDust();
+        }
+      }, 1300));
 
-        sealStageAnchorEl.style.left = targetRect.left.toFixed(1) + "px";
-        sealStageAnchorEl.style.top = targetRect.top.toFixed(1) + "px";
-        sealStageAnchorEl.style.width = targetRect.width.toFixed(1) + "px";
-        sealStageAnchorEl.style.height = targetRect.height.toFixed(1) + "px";
-
-        // Beat 1 (0–650ms): Compose softly exits while the chosen stationery folds in 3D
-        composeScene.classList.add("is-exiting");
-        sealCeremonyEl.hidden = false;
-        sealCeremonyEl.classList.add("is-phase-fold");
-
-        sealCeremonyTimers.push(setTimeout(function () {
-          composeScene.hidden = true;
-          composeScene.classList.remove("is-exiting");
-          stageEl.classList.remove("is-letter-reading");
-        }, 200));
+      // 1850ms: Seamless zero-jump handoff to #scene-share (copy & buttons fade in below envelope)
+      sealCeremonyTimers.push(setTimeout(function () {
+        appState.currentScene = "share";
+        syncSceneAudioAndCatState("share");
+        shareScene.classList.add("is-ceremony-entering");
+        shareScene.hidden = false;
+        clearSealCeremony();
 
         global.requestAnimationFrame(function () {
           global.requestAnimationFrame(function () {
-            if (!sealCeremonyEl || sealCeremonyEl.hidden) return;
-            sealCeremonyEl.classList.add("is-phase-fold-active");
-            if (typeof audio.playPaperFold === "function") {
-              audio.playPaperFold();
-            }
-          });
-        });
-
-        // Beat 2a (650ms): Open cotton envelope rises & folded letter slips smoothly inside pocket
-        sealCeremonyTimers.push(setTimeout(function () {
-          if (!sealCeremonyEl) return;
-          sealCeremonyEl.classList.add("is-phase-slip");
-          if (typeof audio.playEnvelopeSlip === "function") {
-            audio.playEnvelopeSlip();
-          }
-        }, 650));
-
-        // Beat 2b (970ms): Triangular cotton flap folds snugly shut
-        sealCeremonyTimers.push(setTimeout(function () {
-          if (!sealCeremonyEl) return;
-          sealCeremonyEl.classList.add("is-phase-flap");
-        }, 970));
-
-        // Beat 3 (1300ms): 4K sealed envelope blooms + crimson wax-seal impact + cat & witch celebrate!
-        sealCeremonyTimers.push(setTimeout(function () {
-          if (!sealCeremonyEl) return;
-          sealCeremonyEl.classList.add("is-phase-stamp");
-          audio.playSealStamp();
-
-          var sealX = targetRect.left + targetRect.width * 0.49;
-          var sealY = targetRect.top + targetRect.height * 0.56;
-          sky.spawnBurstAt(sealX, sealY, 1.45);
-          sky.spawnMeteor(true);
-          if (cat) {
-            cat.blink(true);
-            cat.twitchEar(true);
-          }
-          if (intro && typeof intro.celebrateSealDust === "function") {
-            intro.celebrateSealDust();
-          }
-        }, 1300));
-
-        // 1850ms: Seamless zero-jump handoff to #scene-share (copy & buttons fade in below envelope)
-        sealCeremonyTimers.push(setTimeout(function () {
-          appState.currentScene = "share";
-          syncSceneAudioAndCatState("share");
-          shareScene.classList.add("is-ceremony-entering");
-          shareScene.hidden = false;
-          clearSealCeremony();
-
-          global.requestAnimationFrame(function () {
-            global.requestAnimationFrame(function () {
-              shareScene.classList.remove("is-ceremony-entering");
-              appState.transitioning = false;
-              earlyCopyPromise.then(function (copied) {
-                showCopyShareFeedback(copied, true, isExtraLong);
-              });
+            shareScene.classList.remove("is-ceremony-entering");
+            appState.transitioning = false;
+            earlyCopyPromise.then(function (res) {
+              showCopyShareFeedback(res.copied, true, isExtraLong, res.isShort);
             });
           });
-        }, 1850));
-      });
+        });
+      }, 1850));
     }
 
     function previewAsRecipient() {
@@ -1487,7 +1489,13 @@
         (global.location.protocol === "http:" || global.location.protocol === "https:")
       ) {
         try {
-          global.history.replaceState(null, "", appState.shareUrl);
+          // Keep preview URL at root /?m=<id> rather than /m/<id> so relative asset paths stay intact
+          var previewUrl = appState.shareUrl;
+          var shortMatch = previewUrl.match(/^(https?:\/\/[^/?#]+)\/m\/([a-z0-9]{6,16})\/?$/i);
+          if (shortMatch) {
+            previewUrl = shortMatch[1] + "/?m=" + shortMatch[2].toLowerCase();
+          }
+          global.history.replaceState(null, "", previewUrl);
         } catch (e) {
           // Ignore restricted history updates
         }

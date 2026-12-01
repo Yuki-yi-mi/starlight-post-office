@@ -3,7 +3,8 @@
 > 收集五颗坠落的星光，拆开一封跨越夜空的祝福来信。  
 > 一个纯前端、零构建、零后端的吉卜力绘本风互动祝福网页应用。
 
-🔗 **在线体验（Netlify 全球 CDN）**：[https://starlight-post-office.netlify.app](https://starlight-post-office.netlify.app)
+🔗 **在线体验（Netlify 全球 CDN · 支持 1 行极短分享链接）**：[https://starlight-post-office.netlify.app](https://starlight-post-office.netlify.app)  
+🔗 **备用静态站点（GitHub Pages）**：[https://yuki-yi-mi.github.io/starlight-post-office/](https://yuki-yi-mi.github.io/starlight-post-office/)
 
 ---
 
@@ -39,8 +40,9 @@
 - **窗台黑猫 & 送信小魔女双彩蛋**：轻抚左下角黑猫会眯眼、动耳并交替浮现「呼噜~ / 喵~」；戳一戳空中送信的小魔女，她会泛起吉卜力手绘腮红、俏皮轻晃扫帚撒出星尘，并弹出结合当前页面的随机祝福气泡。
 - **0 外部音频文件的 Web Audio 引擎**：内置立体声厅堂混响、三主题动态海岸微风与八音盒/竖琴/水晶风铃旋律（写信时微风柔和退至窗外 22% 衬托羽毛笔沙沙声），右上角单一静音键可随时切换。
 
-### 4. 零服务器、隐私安全的长信分享链接
-- 无需登录、不经第三方数据库保存：收件人、不限字数正文、落款、夜空主题、信纸款式与字体经浏览器原生 `CompressionStream('deflate-raw')` 无损压缩后编码进 URL（短链接走 `?d=`、超长信自动切 `#d=` 避免 HTTP 414），把链接发给 TA 即可直接拆封。
+### 4. 双模式长信分享链接（1 行极短链接 + 纯前端永久回退）
+- **Netlify 极短链接**：部署在 Netlify 时自动通过 Netlify Functions + Netlify Blobs 生成 1 行优雅短链接（`https://starlight-post-office.netlify.app/m/xxxxxxxx`），哪怕写上千字长信也依然简洁好看；
+- **纯前端零服务器回退**：在 GitHub Pages 或本地静态预览时自动回退为浏览器原生 `CompressionStream('deflate-raw')` 无损压缩 URL（`?d=z...` / `#d=z...`），无需登录或外部数据库，所有已发出的历史长链接同样永久有效。
 
 ---
 

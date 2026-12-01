@@ -1,5 +1,36 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   publish = "."
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Keep function source & package manifests private from static CDN serving
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package.json"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package-lock.json"
+  to = "/404.html"
+  status = 404
+  force = true
+
+# Ultra-short letter links (/m/7k9x2p4m) redirect cleanly to root /?m= so relative assets work everywhere
+[[redirects]]
+  from = "/m/:id"
+  to = "/?m=:id"
+  status = 302
 
 [[headers]]
   for = "/assets/images/*"
