@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&family=Long+Cang&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/tokens.css?v=19">
-  <link rel="stylesheet" href="css/style.css?v=36">
+  <link rel="stylesheet" href="css/style.css?v=37">
 </head>
 <body>
   <div class="stage is-intro-playing" id="app-stage">
@@ -380,8 +380,29 @@
             <div class="letter-paper-content">
               <h2 class="letter-salutation" id="letter-salutation">致 亲爱的你：</h2>
 
-              <div class="letter-body-scroll" id="letter-body-scroll" tabindex="0" aria-label="祝福正文">
-                <div class="letter-body" id="letter-body"></div>
+              <div class="letter-body-wrap" id="letter-body-wrap">
+                <div class="letter-body-scroll" id="letter-body-scroll" tabindex="0" aria-label="祝福正文">
+                  <div class="letter-body" id="letter-body"></div>
+                </div>
+                <div class="paper-scroll-rail" id="letter-scroll-rail" aria-hidden="true">
+                  <div class="paper-scroll-thumb" id="letter-scroll-thumb"></div>
+                </div>
+              </div>
+
+              <div class="letter-scroll-cue-slot" id="letter-scroll-cue-slot">
+                <button
+                  type="button"
+                  class="letter-scroll-cue"
+                  id="btn-letter-scroll-more"
+                  aria-label="下滑续读剩余信件内容"
+                  tabindex="-1"
+                >
+                  <span class="letter-scroll-cue-text">下滑续读</span>
+                  <svg class="letter-scroll-cue-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 4.75L8 9L12.5 4.75" />
+                    <path d="M4.5 9.25L8 12.5L11.5 9.25" opacity="0.72" />
+                  </svg>
+                </button>
               </div>
 
               <footer class="letter-signature-block">
@@ -452,7 +473,7 @@
                 <span class="compose-suffix" aria-hidden="true">：</span>
               </div>
 
-              <div class="compose-body-wrap">
+              <div class="compose-body-wrap" id="compose-body-wrap">
                 <textarea
                   id="input-msg"
                   name="msg"
@@ -460,6 +481,9 @@
                   placeholder="写下想穿过星海寄给 TA 的话……"
                   required
                 ></textarea>
+                <div class="paper-scroll-rail" id="compose-scroll-rail" aria-hidden="true">
+                  <div class="paper-scroll-thumb" id="compose-scroll-thumb"></div>
+                </div>
               </div>
 
               <div class="compose-meta-row">
@@ -616,6 +640,6 @@
   <script defer src="js/cat.js?v=3"></script>
   <script defer src="js/intro.js?v=6"></script>
   <script defer src="js/game.js?v=4"></script>
-  <script defer src="js/app.js?v=24"></script>
+  <script defer src="js/app.js?v=25"></script>
 </body>
 </html>

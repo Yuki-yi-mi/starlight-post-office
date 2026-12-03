@@ -295,6 +295,10 @@
     if (bodyScrollEl) {
       bodyScrollEl.scrollTop = 0;
     }
+    var cueSlotEl = document.getElementById("letter-scroll-cue-slot");
+    if (cueSlotEl) {
+      cueSlotEl.classList.remove("is-overflowing");
+    }
   }
 
   function renderWelcomeState(state) {
@@ -434,6 +438,12 @@
 
     var letterStage = document.getElementById("letter-stage");
     var letterBodyScroll = document.getElementById("letter-body-scroll");
+    var letterScrollRail = document.getElementById("letter-scroll-rail");
+    var letterScrollThumb = document.getElementById("letter-scroll-thumb");
+    var letterScrollCueSlot = document.getElementById("letter-scroll-cue-slot");
+    var btnLetterScrollMore = document.getElementById("btn-letter-scroll-more");
+    var composeScrollRail = document.getElementById("compose-scroll-rail");
+    var composeScrollThumb = document.getElementById("compose-scroll-thumb");
 
     var composeForm = document.getElementById("compose-form");
     var composeSheet = document.getElementById("compose-sheet");
@@ -553,13 +563,127 @@
       }
     }
 
+    function updateHairlineScrollRail(scrollEl, railEl, thumbEl, overflow) {
+      if (!scrollEl || !railEl || !thumbEl) return;
+      railEl.classList.toggle("is-visible", overflow);
+      if (!overflow) {
+        thumbEl.style.setProperty("--thumb-y", "0px");
+        return;
+      }
+      var trackHeight = railEl.clientHeight;
+      if (trackHeight <= 0) return;
+      var maxScroll = Math.max(1, scrollEl.scrollHeight - scrollEl.clientHeight);
+      var ratio = scrollEl.clientHeight / scrollEl.scrollHeight;
+      var maxThumbHeight = Math.max(18, trackHeight - 16);
+      var thumbHeight = Math.max(26, Math.min(maxThumbHeight, Math.round(trackHeight * ratio)));
+      var maxTravel = Math.max(0, trackHeight - thumbHeight);
+      var progress = Math.max(0, Math.min(1, scrollEl.scrollTop / maxScroll));
+      thumbEl.style.height = thumbHeight + "px";
+      thumbEl.style.setProperty("--thumb-y", Math.round(progress * maxTravel) + "px");
+    }
+
+    function bindHairlineScrollRail(scrollEl, railEl, thumbEl) {
+      if (!scrollEl || !railEl || !thumbEl) return;
+      var dragging = false;
+      var dragPointerId = null;
+      var dragStartY = 0;
+      var dragStartScrollTop = 0;
+
+      function getScrollMetrics() {
+        var maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+        var trackHeight = railEl.clientHeight;
+        var thumbHeight = thumbEl.offsetHeight || 28;
+        var maxTravel = Math.max(1, trackHeight - thumbHeight);
+        return {
+          maxScroll: maxScroll,
+          trackHeight: trackHeight,
+          thumbHeight: thumbHeight,
+          maxTravel: maxTravel
+        };
+      }
+
+      railEl.addEventListener("pointerdown", function (evt) {
+        if (evt.button !== 0 && evt.pointerType === "mouse") return;
+        var metrics = getScrollMetrics();
+        if (metrics.maxScroll <= 0) return;
+
+        evt.preventDefault();
+        evt.stopPropagation();
+
+        if (evt.target !== thumbEl) {
+          var rect = railEl.getBoundingClientRect();
+          var targetCenter = evt.clientY - rect.top - metrics.thumbHeight * 0.5;
+          var clamped = Math.max(0, Math.min(metrics.maxTravel, targetCenter));
+          scrollEl.scrollTop = (clamped / metrics.maxTravel) * metrics.maxScroll;
+          syncScrollFade(scrollEl);
+        }
+
+        dragging = true;
+        dragPointerId = evt.pointerId;
+        dragStartY = evt.clientY;
+        dragStartScrollTop = scrollEl.scrollTop;
+        railEl.classList.add("is-dragging");
+        if (typeof railEl.setPointerCapture === "function") {
+          try {
+            railEl.setPointerCapture(evt.pointerId);
+          } catch (err) {
+            // Ignore capture errors on synthetic pointers
+          }
+        }
+      });
+
+      railEl.addEventListener("pointermove", function (evt) {
+        if (!dragging || evt.pointerId !== dragPointerId) return;
+        var metrics = getScrollMetrics();
+        if (metrics.maxScroll <= 0) return;
+        var deltaY = evt.clientY - dragStartY;
+        var nextTop = dragStartScrollTop + (deltaY / metrics.maxTravel) * metrics.maxScroll;
+        scrollEl.scrollTop = Math.max(0, Math.min(metrics.maxScroll, nextTop));
+        syncScrollFade(scrollEl);
+      });
+
+      function endDrag(evt) {
+        if (!dragging) return;
+        if (evt && dragPointerId !== null && evt.pointerId !== dragPointerId) return;
+        dragging = false;
+        dragPointerId = null;
+        railEl.classList.remove("is-dragging");
+      }
+
+      railEl.addEventListener("pointerup", endDrag);
+      railEl.addEventListener("pointercancel", endDrag);
+      railEl.addEventListener("lostpointercapture", endDrag);
+    }
+
     function syncScrollFade(el) {
       if (!el) return;
       var overflow = el.scrollHeight - el.clientHeight > 3;
       var canTop = overflow && el.scrollTop > 3;
-      var canBottom = overflow && (el.scrollTop + el.clientHeight < el.scrollHeight - 3);
+      var canBottom = overflow && (el.scrollTop + el.clientHeight < el.scrollHeight - 4);
       el.classList.toggle("can-scroll-top", canTop);
       el.classList.toggle("can-scroll-bottom", canBottom);
+
+      if (el === letterBodyScroll) {
+        if (letterScrollCueSlot) {
+          var alreadyOverflowing = letterScrollCueSlot.classList.contains("is-overflowing");
+          if (overflow && !alreadyOverflowing) {
+            letterScrollCueSlot.classList.add("is-overflowing");
+            // Re-measure thumb after the 30px cue slot settles without layout jump
+            global.requestAnimationFrame(function () {
+              syncScrollFade(letterBodyScroll);
+            });
+          } else if (!overflow && alreadyOverflowing) {
+            letterScrollCueSlot.classList.remove("is-overflowing");
+          }
+        }
+        if (btnLetterScrollMore) {
+          btnLetterScrollMore.classList.toggle("is-visible", canBottom);
+          btnLetterScrollMore.tabIndex = canBottom ? 0 : -1;
+        }
+        updateHairlineScrollRail(letterBodyScroll, letterScrollRail, letterScrollThumb, overflow);
+      } else if (el === inputMsg) {
+        updateHairlineScrollRail(inputMsg, composeScrollRail, composeScrollThumb, overflow);
+      }
     }
 
     function applyComposeFont(fontName, options) {
@@ -1780,6 +1904,45 @@
         handleQuillInput(evt);
       });
     }
+    bindHairlineScrollRail(letterBodyScroll, letterScrollRail, letterScrollThumb);
+    bindHairlineScrollRail(inputMsg, composeScrollRail, composeScrollThumb);
+
+    if (btnLetterScrollMore && letterBodyScroll) {
+      btnLetterScrollMore.addEventListener("click", function () {
+        var remaining = letterBodyScroll.scrollHeight - (letterBodyScroll.scrollTop + letterBodyScroll.clientHeight);
+        if (remaining <= 4) return;
+        var step = Math.max(120, Math.round(letterBodyScroll.clientHeight * 0.78));
+        var targetTop =
+          remaining - step < 48
+            ? letterBodyScroll.scrollHeight
+            : letterBodyScroll.scrollTop + step;
+        if (typeof letterBodyScroll.scrollTo === "function") {
+          letterBodyScroll.scrollTo({ top: targetTop, behavior: "smooth" });
+        } else {
+          letterBodyScroll.scrollTop = targetTop;
+        }
+      });
+    }
+
+    if (typeof global.ResizeObserver === "function") {
+      var scrollResizeObserver = new global.ResizeObserver(function () {
+        if (appState.currentScene === "letter") {
+          syncScrollFade(letterBodyScroll);
+        } else if (appState.currentScene === "compose") {
+          syncScrollFade(inputMsg);
+        }
+      });
+      if (letterBodyScroll) scrollResizeObserver.observe(letterBodyScroll);
+      if (inputMsg) scrollResizeObserver.observe(inputMsg);
+    }
+
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
+      document.fonts.ready.then(function () {
+        syncScrollFade(letterBodyScroll);
+        syncScrollFade(inputMsg);
+      });
+    }
+
     if (letterBodyScroll) {
       letterBodyScroll.addEventListener("scroll", function () {
         syncScrollFade(letterBodyScroll);
